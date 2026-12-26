@@ -2,6 +2,8 @@
 
 Deploy your own Task Manager, connect it to an AI assistant, and verify that the assistant can use your tasks. The Worker exposes a Streamable HTTP MCP endpoint and a REST API. Google handles sign-in, and your deployment stores your tasks in Cloudflare D1.
 
+![Deployment overview: Claim a workers.dev subdomain, register the Worker's callback with a Google Web OAuth client, then run npm ci and npm run deploy.](docs/images/deploy-task-manager.png)
+
 ## 1. Get the source
 
 Install Git and Node.js 24 or later. Use Node.js 24.22.1 or later on the Node 24 line if you also plan to run MCP Inspector.
@@ -57,6 +59,8 @@ npm run deploy
 
 ### ChatGPT
 
+![ChatGPT connection overview: Add the Worker as a custom MCP server, approve OAuth and Google sign-in, then ask for your pending tasks in a chat with Task Manager enabled.](docs/images/connect-task-manager.png)
+
 1. In ChatGPT on the web, select your eligible workspace and open **Plugins → Add → Add custom MCP server**.
 2. Enter **Task Manager** as the name and paste your Worker's `/mcp` URL.
 3. Select **OAuth**. If ChatGPT asks how to register the client, choose **Dynamic Client Registration (DCR)**. No Google credential goes in this form.
@@ -82,6 +86,12 @@ npm run verify:remote -- https://personal-task-mcp.my-account.workers.dev
 ```
 
 This checks HTTPS, database health, OAuth discovery, and the authentication challenge. To verify the authenticated connection, ask your assistant to use Task Manager to check system status or list pending tasks. When you are ready to test a write, ask it to create a test task, list it back, and mark it complete.
+
+Try these prompts after connecting:
+
+- “Create a task called Review the deployment, due tomorrow.”
+- “Show my incomplete tasks due this week.”
+- “Mark Review the deployment complete.”
 
 For a separate MCP test, run [MCP Inspector](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector) with your endpoint, connect using OAuth, and run the read-only `get_system_status` tool.
 

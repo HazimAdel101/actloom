@@ -1,8 +1,16 @@
 # Personal Task Manager
 
-An AI-operated task backend with Google sign-in, authenticated Streamable HTTP MCP, and a versioned REST API. A Cloudflare Worker handles requests, D1 stores task data, Workers KV stores the OAuth provider’s clients and grants, and one Cron Trigger runs background work. The only browser pages are for authorization.
+Manage projects, tasks, and reminders from ChatGPT, Claude, or another MCP client. Run Task Manager on your own Cloudflare Worker, sign in with Google, and store your tasks in Cloudflare D1.
 
-Use the [step-by-step setup guide](SETUP.md) to deploy your own Worker and connect it to ChatGPT, Claude, or MCP Inspector.
+[Deploy your own Worker](SETUP.md) · [Connect an AI assistant](SETUP.md#5-connect-an-ai-assistant) · [REST API](#rest-endpoints) · [Troubleshooting](SETUP.md#troubleshooting)
+
+![In ChatGPT, add the Worker as a custom MCP server, approve the OAuth connection with Google, then ask Task Manager to show your pending tasks.](docs/images/connect-task-manager.png)
+
+- Create, schedule, search, and complete tasks in conversation.
+- Organize tasks into projects and use priorities, dependencies, recurring tasks, and workload views.
+- Schedule reminders and optionally receive them through Telegram.
+
+The Worker serves authenticated Streamable HTTP MCP and a versioned REST API. Workers KV stores the OAuth provider’s clients and grants, and one Cron Trigger runs background work.
 
 ## Quick Start
 
