@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local Google sign-in. Register http://localhost:8787/auth/google/callback in Google.
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+OWNER_EMAIL=""
+ALLOW_SIGNUPS="false"
+# Optional. Add all three to enable Telegram. A public HTTPS webhook is required for linking.
+# TELEGRAM_BOT_TOKEN=""
+# TELEGRAM_BOT_USERNAME=""
+# TELEGRAM_WEBHOOK_SECRET=""
