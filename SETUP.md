@@ -14,7 +14,7 @@ If you already run this project, follow [Upgrade an existing deployment](#upgrad
 Install Git and Node.js 24 or later. Use Node.js 24.22.1 or later on the Node 24 line if you also plan to run MCP Inspector.
 
 ```sh
-git clone https://github.com/HazimAdel101/personal-task-mcp.git actloom
+git clone https://github.com/HazimAdel101/actloom.git
 cd actloom
 npm ci
 ```
