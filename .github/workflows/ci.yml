@@ -1,4 +1,4 @@
-name: Verify
+name: Verify Actloom
 on:
   push:
   pull_request:

@@ -1,23 +1,30 @@
-# Personal Task Manager
+# Actloom
 
-Manage projects, tasks, and reminders from ChatGPT, Claude, or another MCP client. Run Task Manager on your own Cloudflare Worker, sign in with Google, and store your tasks in Cloudflare D1.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/actloom-logo-dark.png">
+  <img src="public/brand/actloom-logo.png" alt="Actloom" width="220">
+</picture>
 
-[Deploy your own Worker](SETUP.md) · [Connect an AI assistant](SETUP.md#5-connect-an-ai-assistant) · [REST API](#rest-endpoints) · [Troubleshooting](SETUP.md#troubleshooting)
+**Turn conversations into action.**
 
-![In ChatGPT, add the Worker as a custom MCP server, approve the OAuth connection with Google, then ask Task Manager to show your pending tasks.](docs/images/connect-task-manager.png)
+Actloom is an AI-connected productivity platform that turns conversations with AI assistants into persistent tasks, structured plans, and automated reminders. Work from ChatGPT, Claude, or another compatible MCP client and run Actloom on your own Cloudflare account.
+
+[Set up Actloom](SETUP.md) · [Connect an AI assistant](SETUP.md#5-connect-an-ai-assistant) · [REST API](#rest-endpoints) · [Investor brief](INVESTOR_BRIEF.md)
 
 - Create, schedule, search, and complete tasks in conversation.
 - Organize tasks into projects and use priorities, dependencies, recurring tasks, and workload views.
 - Schedule reminders and optionally receive them through Telegram.
 
-The Worker serves authenticated Streamable HTTP MCP and a versioned REST API. Workers KV stores the OAuth provider’s clients and grants, and one Cron Trigger runs background work.
+Google handles sign-in. Cloudflare D1 stores task data, Workers KV stores OAuth clients and grants, and one Cron Trigger runs background work. The Worker serves authenticated Streamable HTTP MCP and a versioned REST API.
 
 ## Quick Start
 
 You need **Node.js 24 or newer**, a **Cloudflare Workers Free** account, a **Google Account**, and an MCP client. Claude documents one custom remote connector on its Free plan. A GitHub account is optional for CI. Telegram is optional for delivery.
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers & Pages**, check that the account uses **Workers Free**, and claim your free **workers.dev** subdomain. If you choose `my-account`, your default service URL is `https://personal-task-mcp.my-account.workers.dev`. If you set `TASK_WORKER_NAME`, substitute that Worker name in every URL.
-2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), create or select a project. Configure **Branding** and **Audience** (External for a personal Gmail account), then open **Clients → Create Client → Web application**. Under **Authorized redirect URIs**, add exactly `https://personal-task-mcp.my-account.workers.dev/auth/google/callback`. Save the client ID and secret. Configure only basic Google sign-in access. Keep the owner email equal to the Google account you will use.
+For an existing installation, [upgrade the current deployment](SETUP.md#upgrade-an-existing-deployment) to keep its URL, records, and account sessions.
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Workers & Pages**, check that the account uses **Workers Free**, and claim your free **workers.dev** subdomain. For a new deployment under `my-account`, the default service URL is `https://actloom.my-account.workers.dev`. If you set `TASK_WORKER_NAME`, substitute that Worker name in every URL.
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), create or select a project. Set the app name to **Actloom** under **Branding**, configure **Audience** (External for a personal Gmail account), then open **Clients → Create Client → Web application**. Under **Authorized redirect URIs**, add exactly `https://actloom.my-account.workers.dev/auth/google/callback`. Save the client ID and secret. Configure only basic Google sign-in access. Keep the owner email equal to the Google account you will use.
 3. From this directory, run:
 
    ```sh
@@ -27,7 +34,7 @@ You need **Node.js 24 or newer**, a **Cloudflare Workers Free** account, a **Goo
 
    If prompted, authorize Wrangler in your browser. Enter the workers.dev subdomain prefix, owner email, Google client ID, and client secret. The script uses your selected account, creates or reuses a D1 database and an OAuth KV namespace, writes an ignored `wrangler.deploy.json`, runs remote migrations, uploads secrets, deploys the Worker and its Cron Trigger, and checks public HTTPS, D1 health, discovery metadata, and the MCP authentication challenge. For multi-account logins, set `CLOUDFLARE_ACCOUNT_ID` first to select the intended account.
 
-4. Add the printed **`https://…workers.dev/mcp`** URL in Claude, an eligible ChatGPT workspace, or an MCP client. Select OAuth, pick automatic registration if asked, approve the connector on the consent page, then sign in with Google.
+4. Add the printed **`https://…workers.dev/mcp`** URL as **Actloom** in Claude, an eligible ChatGPT workspace, or an MCP client. Select OAuth, pick automatic registration if asked, approve the connection on the Actloom consent page, then sign in with Google.
 5. Ask your assistant to set your preferences, for example “Set my timezone to Africa/Cairo and my work week to Sunday through Thursday.” Then ask “Create a task to call Ahmed tomorrow at 10 AM.” In a new conversation with the connector enabled, ask for that task and mark it complete.
 
 [Cloudflare workers.dev setup](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) · [Google OpenID Connect setup](https://developers.google.com/identity/openid-connect/openid-connect)
@@ -63,8 +70,8 @@ Use `curl.exe` for these examples in Windows PowerShell. Type checking, OpenAPI 
 Run the checks below against your deployment. The deploy script runs the first command’s public checks. Run the Inspector on a Node.js version it supports (currently 24.22.1+ on the Node 24 line).
 
 ```sh
-npm run verify:remote -- https://personal-task-mcp.my-account.workers.dev
-npx @modelcontextprotocol/inspector --server-url https://personal-task-mcp.my-account.workers.dev/mcp --transport http
+npm run verify:remote -- https://actloom.my-account.workers.dev
+npx @modelcontextprotocol/inspector --server-url https://actloom.my-account.workers.dev/mcp --transport http
 ```
 
 In Inspector, connect using OAuth, list tools, and call `get_account_information`. Then call `create_task` with `{"task":{"title":"Integration check"},"idempotencyKey":"inspector-check-01"}`. Find it with `list_tasks`, complete it, then confirm it can be retrieved from your chosen assistant in a new conversation. If you have an authorized bearer credential, the included SDK verifier also supports `TASK_API_TOKEN` and `--write-smoke`. The write check creates, completes and soft-deletes a temporary task; its activity history remains. Cloud deployment, live Google and Telegram accounts, and an end-to-end natural-language run in ChatGPT or Claude require the respective account owner to complete setup and verify them.
@@ -85,7 +92,7 @@ Google’s test-mode seven-day restriction exempts basic OIDC identity scopes. G
 
 ### REST endpoints
 
-Fetch **`/openapi.json`** from your Worker for a specification with the correct server URL. The checked-in [OpenAPI specification](openapi.json) uses a placeholder server. REST accepts access tokens for the same protected resource as MCP. Supply `Authorization: Bearer <token>`. Use the OpenAPI document to discover resource routes and the typed `POST /mcp/api/v1/actions/<tool_name>` routes. Results use `{"ok":true,"data":…}`; failures include an error code and message. Forms are used only in the sign-in flow.
+Fetch **`/openapi.json`** from your Worker for the Actloom API specification with your deployment URL. The checked-in [OpenAPI specification](openapi.json) uses a placeholder server. REST accepts access tokens for the same protected resource as MCP. Supply `Authorization: Bearer <token>`. Use the OpenAPI document to discover resource routes and the typed `POST /mcp/api/v1/actions/<tool_name>` routes. Results use `{"ok":true,"data":…}`; failures include an error code and message. Forms are used only in the sign-in flow.
 
 Examples using bash, with the service URL and a bearer credential in your local environment:
 
@@ -111,7 +118,7 @@ To issue a personal access token, authenticate with an **OAuth access token** an
 
 ## Telegram notifications
 
-1. In Telegram, use [@BotFather](https://t.me/BotFather) to create a bot. Save the **token** and its **username without @**. Generate a webhook secret from your terminal:
+1. In Telegram, use [@BotFather](https://t.me/BotFather) to create a bot with the display name **Actloom**. You can also rename an existing bot and set its profile picture to the [Actloom symbol](public/brand/actloom-icon.png). Save the **token** and its **username without @**. Generate a webhook secret from your terminal:
 
    ```sh
    node -p "require('node:crypto').randomBytes(32).toString('hex')"
@@ -150,12 +157,12 @@ npx wrangler d1 execute DB --local --config wrangler.deploy.json --persist-to .w
 To restore a downloaded SQL backup in Cloudflare, import into a **new, empty D1 database** and verify it before switching the Worker binding. For the default name:
 
 ```sh
-npx wrangler d1 create personal-task-mcp-restored --no-update-config
-npx wrangler d1 execute personal-task-mcp-restored --remote --config wrangler.deploy.json --file ./tasks.backup.sql
-npx wrangler d1 execute personal-task-mcp-restored --remote --config wrangler.deploy.json --command "SELECT count(*) FROM tasks"
+npx wrangler d1 create actloom-restored --no-update-config
+npx wrangler d1 execute actloom-restored --remote --config wrangler.deploy.json --file ./tasks.backup.sql
+npx wrangler d1 execute actloom-restored --remote --config wrangler.deploy.json --command "SELECT count(*) FROM tasks"
 ```
 
-To switch over, update the one D1 binding’s database name and UUID in `wrangler.deploy.json`, then run `npx wrangler deploy --config wrangler.deploy.json --no-autoconfig`. Keep the old database until you confirm the restored records. Subsequent runs of `npm run deploy` can target the restored database by setting `TASK_DATABASE_NAME=personal-task-mcp-restored`. For an in-place point-in-time recovery within seven days, capture a new backup, then run `npx wrangler d1 time-travel restore DB --bookmark <BOOKMARK> --config wrangler.deploy.json`. This rolls back the entire database. OAuth KV is separate. Reconnect assistants and revoke historical credentials after a rollback if necessary. An account deletion removes live account data; older D1 restore points or offline backups can still contain that data.
+To switch over, update the one D1 binding’s database name and UUID in `wrangler.deploy.json`, then run `npx wrangler deploy --config wrangler.deploy.json --no-autoconfig`. Keep the old database until you confirm the restored records. Subsequent runs of `npm run deploy` can target the restored database by setting `TASK_DATABASE_NAME=actloom-restored`. For an in-place point-in-time recovery within seven days, capture a new backup, then run `npx wrangler d1 time-travel restore DB --bookmark <BOOKMARK> --config wrangler.deploy.json`. This rolls back the entire database. OAuth KV is separate. Reconnect assistants and revoke historical credentials after a rollback if necessary. An account deletion removes live account data; older D1 restore points or offline backups can still contain that data.
 
 [Cloudflare SQL import/export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) · [Cloudflare point-in-time recovery](https://developers.cloudflare.com/d1/reference/time-travel/)
 
@@ -177,7 +184,7 @@ For example, 200 API/MCP calls, 20 task edits and 20 reminders per day, plus 288
 
 ## GitHub Actions and troubleshooting
 
-Use `.github/workflows/ci.yml` for checks. The **Deploy to Workers Free** workflow is manual. Create an account-scoped Cloudflare API token with Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, and account read access for Wrangler. In GitHub repository **Settings → Secrets and variables → Actions**, set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_SUBDOMAIN` and `GOOGLE_CLIENT_ID` as variables, and `CLOUDFLARE_API_TOKEN`, `GOOGLE_CLIENT_SECRET` and `OWNER_EMAIL` as secrets. Optional values are `TASK_WORKER_NAME`, `TASK_DATABASE_NAME`, `TELEGRAM_BOT_USERNAME` (variables), and `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (secrets). Use an account on Workers Free and standard runners. Leave GitHub billing disabled or set a zero spending limit for any metered usage. The Workflow needs no GitHub artifacts.
+Use `.github/workflows/ci.yml` for checks. The **Deploy Actloom to Workers Free** workflow is manual. Create an account-scoped Cloudflare API token with Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, and account read access for Wrangler. In GitHub repository **Settings → Secrets and variables → Actions**, set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_SUBDOMAIN` and `GOOGLE_CLIENT_ID` as variables, and `CLOUDFLARE_API_TOKEN`, `GOOGLE_CLIENT_SECRET` and `OWNER_EMAIL` as secrets. Optional values are `TASK_WORKER_NAME`, `TASK_DATABASE_NAME`, `TELEGRAM_BOT_USERNAME` (variables), and `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (secrets). Set the Worker and database names explicitly in CI when [upgrading an existing deployment](SETUP.md#upgrade-an-existing-deployment). Use an account on Workers Free and standard runners. Leave GitHub billing disabled or set a zero spending limit for any metered usage. The Workflow needs no GitHub artifacts.
 
 - **Wrangler says not logged in.** Run `npx wrangler login` from an interactive terminal and approve the Cloudflare browser request. Confirm with `npx wrangler whoami`. If an organization restricts OAuth apps, use the scoped API token described above.
 - **Google reports redirect_uri_mismatch.** Register the exact URL ending in `/auth/google/callback` shown by the deployment script. Use a Web application client. Owner-only sign-in compares the verified Google email to the configured address.

@@ -27,7 +27,7 @@ export async function verifyRemote(value, token, writeSmoke = false) {
     return;
   }
   const headers = { Authorization: "Bearer " + token };
-  const client = new Client({ name: "task-manager-smoke", version: "1.0.0" });
+  const client = new Client({ name: "actloom-smoke", title: "Actloom deployment check", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL(origin + "/mcp"), { requestInit: { headers } });
   const call = async (name, args) => {
     const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 15000 });
@@ -41,7 +41,7 @@ export async function verifyRemote(value, token, writeSmoke = false) {
     await call("get_account_information", {});
     if (writeSmoke) {
       const { id } = await call("create_task", {
-        task: { title: "Temporary deployment check" }, idempotencyKey: crypto.randomUUID(),
+        task: { title: "Temporary Actloom deployment check" }, idempotencyKey: crypto.randomUUID(),
       });
       try {
         const stored = await get("/mcp/api/v1/tasks/" + id, { headers });

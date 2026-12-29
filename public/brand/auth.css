@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light;
+  --teal: #087e8b;
+  --navy: #132337;
+  --ice: #f5f8fa;
+  --line: #d6e2e8;
+  --muted: #41576a;
+  --teal-hover: #076773;
+  font-family: system-ui, sans-serif;
+  color: var(--navy);
+  background: var(--ice);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  width: min(100% - 2rem, 34rem);
+  margin: 0 auto;
+  padding: clamp(2rem, 9vh, 6rem) 0 3rem;
+  line-height: 1.6;
+}
+
+.brand { margin-bottom: 1.75rem; }
+.brand img { display: block; width: 11rem; max-width: 100%; height: auto; }
+.brand p { margin: 0.65rem 0 0; color: var(--teal); font-weight: 650; }
+
+main {
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  border: 1px solid var(--line);
+  border-top: 0.25rem solid var(--teal);
+  border-radius: 1rem;
+  background: white;
+  box-shadow: 0 0.75rem 2.25rem rgb(19 35 55 / 6%);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.65rem, 5vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+main p { margin: 0 0 1rem; color: var(--muted); }
+main p:last-child { margin-bottom: 0; }
+main strong { color: var(--navy); }
+
+dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1.25rem 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.65rem;
+  background: var(--ice);
+  font-size: 0.875rem;
+}
+
+dl div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 0.5rem; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 650; }
+.notice { padding-left: 0.75rem; border-left: 2px solid var(--teal); font-size: 0.875rem; }
+code { font-size: 0.875em; color: var(--navy); }
+
+form { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.5rem; }
+
+button {
+  min-height: 2.875rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--teal);
+  border-radius: 0.55rem;
+  background: var(--teal);
+  color: white;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover { border-color: var(--teal-hover); background: var(--teal-hover); }
+button[value="deny"] { border-color: var(--line); background: white; color: var(--navy); }
+button[value="deny"]:hover { border-color: var(--teal); background: var(--ice); }
+button:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; }
+
+@media (max-width: 26rem) {
+  dl div { grid-template-columns: 1fr; gap: 0; }
+  form button { flex: 1 0 100%; }
+}

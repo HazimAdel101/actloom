@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { productDescription, productName, tagline } from "./brand";
 import { operationByName, operations } from "./operations";
 import { restRoutes, tokenInput } from "./rest";
 
@@ -18,7 +19,7 @@ const responses = (success = 200) => ({
   "404": response("Record not found", error), "409": response("Ambiguous or conflicting change", error),
   "429": response("Rate limited", error), "503": response("Service capacity unavailable", error),
 });
-export function openApi(origin = "https://personal-task-mcp.example.workers.dev") {
+export function openApi(origin = "https://actloom.example.workers.dev") {
   const paths: Record<string, Record<string, object>> = {
     "/health": { get: { operationId: "health", summary: "Check database access", security: [],
       responses: { "200": response("Healthy", { type: "object", properties: { status: { const: "ok" } } }) } } },
@@ -66,8 +67,13 @@ export function openApi(origin = "https://personal-task-mcp.example.workers.dev"
       responses: responses(route.method === "post" && ["create_task","create_tasks","create_project","create_reminder"].includes(route.operation) ? 201 : 200),
     };
   }
-  return { openapi: "3.1.0", info: { title: "Personal Task Manager", version: "1.0.0",
-    description: "Authenticated task resources and typed actions. Obtain OAuth credentials for the /mcp resource or create a personal access token." },
-  servers: [{ url: origin }], security: bearer, paths,
-  components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, schemas } };
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: `${productName} API`, version: "1.0.0", summary: tagline,
+      description: `${productDescription} Use the REST API to work with the same records as the MCP connector. Authenticate with OAuth credentials for the /mcp resource or a personal access token.`,
+    },
+    servers: [{ url: origin, description: `${productName} Worker` }], security: bearer, paths,
+    components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, schemas },
+  };
 }

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { accountFromProps, auth, makeProvider, originFor, type AuthEnv } from "./auth";
+import { productName } from "./brand";
 import { first, Problem, run, type Env } from "./db";
 import { lookupToken } from "./data";
 import { handleMcp } from "./mcp";
@@ -25,7 +26,7 @@ function failure(error: unknown) {
   return Response.json(out.body, { status: out.status, headers });
 }
 function noSession(origin: string) {
-  return Response.json({ ok: false, error: { code: "invalid_token", message: "Sign in again to access the task manager." } }, {
+  return Response.json({ ok: false, error: { code: "invalid_token", message: `Sign in again to access ${productName}.` } }, {
     status: 401, headers: { "Cache-Control": "no-store",
       "WWW-Authenticate": 'Bearer error="invalid_token", resource_metadata="' + origin + '/.well-known/oauth-protected-resource/mcp"' },
   });
@@ -75,7 +76,7 @@ export default {
           if (!account) return noSession(origin);
           if (!(await bindings.USER_RATE.limit({ key: account.id })).success) throw new Problem(429, "rate_limited", "Too many requests. Retry in a minute.");
           const session = { env: bindings, account, now: Date.now(), token: req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") };
-          if (path === "/mcp") return handleMcp(req, session);
+          if (path === "/mcp") return handleMcp(req, session, origin);
           return rest(req, session);
         } },
       });

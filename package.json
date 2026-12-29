@@ -1,5 +1,6 @@
 {
-    "name":  "personal-task-mcp",
+    "name":  "actloom",
+    "description":  "Actloom turns conversations with AI assistants into persistent tasks, structured plans, and automated reminders.",
     "version":  "1.0.0",
     "private":  true,
     "type":  "module",

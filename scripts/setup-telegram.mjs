@@ -14,7 +14,7 @@ try {
   });
   const result = await response.json();
   if (!response.ok || result.ok !== true) throw new Error("Telegram rejected the webhook configuration.");
-  console.log("Telegram accepted the HTTPS webhook. Call manage_telegram with action link, then open the link privately and press Start.");
+  console.log("Telegram accepted the Actloom webhook. Call manage_telegram with action link, then open the link privately and press Start.");
 } catch {
   console.error("Webhook setup failed. Check your bot token, webhook secret and deployment URL.");
   process.exitCode = 1;

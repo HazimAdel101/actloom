@@ -4,6 +4,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import * as oauth from "oauth4webapi";
 import { Hono } from "hono";
+import { iconPath, logoPath, productName, tagline } from "./brand";
 import { first, invalid, Problem, run, type Account, type Env } from "./db";
 
 export type AuthProps = { userId: string; epoch: string; };
@@ -56,15 +57,34 @@ function safeHtml(value: string) {
   const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   return value.replace(/[&<>"']/g, char => entities[char]);
 }
-function html(content: string, headers = new Headers(), status = 200, formDestinations: string[] = []) {
+function html(title: string, content: string, headers = new Headers(), status = 200, formDestinations: string[] = []) {
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "no-store");
   headers.set("Referrer-Policy", "no-referrer");
   const formSources = ["'self'", ...formDestinations].join(" ");
-  headers.set("Content-Security-Policy", "default-src 'none'; form-action " + formSources + "; frame-ancestors 'none'; base-uri 'none'");
+  headers.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action " + formSources + "; frame-ancestors 'none'; base-uri 'none'");
   headers.set("X-Frame-Options", "DENY");
-  return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Task Manager sign-in</title><main>' +
-    content + "</main></html>", { headers, status });
+  return new Response(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F8FA">
+  <title>${safeHtml(title)} | ${productName}</title>
+  <link rel="icon" href="${iconPath}" type="image/png" sizes="192x192">
+  <link rel="stylesheet" href="/brand/auth.css">
+</head>
+<body>
+  <header class="brand">
+    <img src="${logoPath}" alt="${productName}">
+    <p>${tagline}</p>
+  </header>
+  <main>
+    <h1>${safeHtml(title)}</h1>
+    ${content}
+  </main>
+</body>
+</html>`, { headers, status });
 }
 function googleClient(env: Env) {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || (!env.OWNER_EMAIL && env.ALLOW_SIGNUPS !== "true")) {
@@ -88,15 +108,15 @@ export const auth = new Hono<{
 auth.onError((error, c) => {
   if (error instanceof AuthorizationError) {
     if (error.redirectTo) return Response.redirect(error.redirectTo);
-    return html("<h1>Authorization failed</h1><p>The request expired or could not be validated. Reconnect from your assistant.</p>", undefined, 400);
+    return html("Authorization failed", "<p>The request expired or could not be validated. Reconnect from your assistant.</p>", undefined, 400);
   }
-  if (error instanceof Problem) return html("<h1>Sign-in unavailable</h1><p>" + safeHtml(error.message) + "</p>", undefined, error.status);
+  if (error instanceof Problem) return html("Sign-in unavailable", "<p>" + safeHtml(error.message) + "</p>", undefined, error.status);
   const stage = c.get("googleCallbackStage");
   if (!stage) console.error("Sign-in failed");
   const diagnostic = stage ? "<p>Diagnostic stage: <code>" + stage + "</code></p>" : "";
   const tokenDiagnostic = c.get("failedGoogleTokenResponse")
     ? "<p>Token exchange category: <code>" + googleTokenFailure(error) + "</code></p>" : "";
-  return html("<h1>Sign-in unavailable</h1><p>Check the Google OAuth configuration and try again.</p>" + diagnostic + tokenDiagnostic, undefined, 502);
+  return html("Sign-in unavailable", "<p>Check the Google OAuth configuration and try again.</p>" + diagnostic + tokenDiagnostic, undefined, 502);
 });
 auth.get("/authorize", async c => {
   googleClient(c.env);
@@ -111,13 +131,17 @@ auth.get("/authorize", async c => {
   if (!/^https?:\/\/[a-z0-9.:[\]-]+$/i.test(clientOrigin)) throw invalid("The client callback origin is not supported.");
   const formDestinations = [new URL(google.authorization_endpoint!).origin, clientOrigin];
   const consent = await c.env.OAUTH_PROVIDER.beginConsent(parsed);
-  return html("<h1>Connect Task Manager</h1><p>Allow <strong>" + safeHtml(description.clientName) +
-    "</strong> to read and manage your tasks? The authorization will return to <strong>" +
-    safeHtml(description.redirectHost) + "</strong>.</p>" +
-    (description.clientDomain ? "<p>Client domain: " + safeHtml(description.clientDomain) + ".</p>" : "") +
-    (description.redirectIsLoopback ? "<p>Continue only if you started the local client yourself.</p>" : "") +
-    '<form method="post" action="/authorize"><input type="hidden" name="handle" value="' + safeHtml(consent.handle) +
-    '"><button name="decision" value="allow">Sign in with Google</button> <button name="decision" value="deny">Deny</button></form>',
+  return html(`Connect ${productName}`, `<p>Allow <strong>${safeHtml(description.clientName)}</strong> to read and manage your tasks?</p>
+    <dl>
+      <div><dt>Returns to</dt><dd>${safeHtml(description.redirectHost)}</dd></div>
+      ${description.clientDomain ? `<div><dt>Client domain</dt><dd>${safeHtml(description.clientDomain)}</dd></div>` : ""}
+    </dl>
+    ${description.redirectIsLoopback ? '<p class="notice">Continue only if you started the local client yourself.</p>' : ""}
+    <form method="post" action="/authorize">
+      <input type="hidden" name="handle" value="${safeHtml(consent.handle)}">
+      <button name="decision" value="allow">Sign in with Google</button>
+      <button name="decision" value="deny">Deny</button>
+    </form>`,
   consent.headers, 200, formDestinations);
 });
 auth.post("/authorize", async c => {
@@ -136,7 +160,7 @@ auth.post("/authorize", async c => {
     const denied = await c.env.OAUTH_PROVIDER.denyConsent(c.req.raw, handle);
     return new Response(null, { status: 302, headers: denied.headers });
   }
-  if (form.get("decision") !== "allow") throw invalid("Select Allow or Deny.");
+  if (form.get("decision") !== "allow") throw invalid("Select Sign in with Google or Deny.");
   const approved = await c.env.OAUTH_PROVIDER.approveConsent(c.req.raw, handle, { scope: scopes });
   const verifier = oauth.generateRandomCodeVerifier();
   const nonce = oauth.generateRandomNonce();
@@ -191,7 +215,7 @@ export function makeProvider(origin: string, handlers: Pick<OAuthProviderOptions
     clientIdMetadataDocumentEnabled: true, clientIdMetadataDocumentFallback: false,
     refreshTokenTTL: 30 * 86400, refreshTokenIdleTTL: 30 * 86400,
     clientRegistrationTTL: 180 * 86400, scopesSupported: scopes, requiredScopes: ["tasks:manage"],
-    resourceMetadata: { resource: origin + "/mcp", authorization_servers: [origin] },
+    resourceMetadata: { resource: origin + "/mcp", authorization_servers: [origin], resource_name: productName },
     clientRegistrationCallback: ({ clientMetadata }) => {
       if (!Array.isArray(clientMetadata.redirect_uris) || clientMetadata.redirect_uris.length > 5) {
         return { code: "invalid_redirect_uri", description: "Register between one and five redirect URIs." };

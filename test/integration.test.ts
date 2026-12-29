@@ -33,7 +33,9 @@ const encode = (value: unknown) => btoa(JSON.stringify(value)).replaceAll("+", "
 describe("OAuth and transports", () => {
   it("serves OAuth discovery and protects MCP and REST", async () => {
     const protectedResource = await request("/.well-known/oauth-protected-resource/mcp");
-    expect(await protectedResource.json()).toMatchObject({ resource: origin + "/mcp", authorization_servers: [origin] });
+    expect(await protectedResource.json()).toMatchObject({
+      resource: origin + "/mcp", authorization_servers: [origin], resource_name: "Actloom",
+    });
     const server = await (await request("/.well-known/oauth-authorization-server")).json();
     expect(server).toMatchObject({ issuer: origin, registration_endpoint: origin + "/oauth/register",
       code_challenge_methods_supported: ["S256"], client_id_metadata_document_supported: true });
@@ -43,7 +45,9 @@ describe("OAuth and transports", () => {
     expect((await request("/mcp/api/v1/tasks")).status).toBe(401);
     expect((await request("/mcp", { headers: { Origin: "https://example.test" } })).status).toBe(403);
     expect((await request("/health")).status).toBe(200);
-    expect((await request("/openapi.json")).status).toBe(200);
+    const api = await request("/openapi.json");
+    expect(api.status).toBe(200);
+    expect(await api.json()).toMatchObject({ info: { title: "Actloom API", summary: "Turn conversations into action." }, servers: [{ url: origin }] });
   });
 
   it("registers a client, authorizes through Google OIDC, refreshes and revokes", async () => {
@@ -67,6 +71,9 @@ describe("OAuth and transports", () => {
       "form-action 'self' https://accounts.google.com https://assistant.example.test",
     );
     const consentHtml = await consent.text();
+    expect(consentHtml).toContain("<h1>Connect Actloom</h1>");
+    expect(consentHtml).toContain('href="/brand/auth.css"');
+    expect(consentHtml).toContain('src="/brand/actloom-logo.png"');
     expect(consentHtml).toContain('method="post" action="/authorize"');
     const handle = /name="handle" value="([^"]+)"/.exec(consentHtml)?.[1];
     expect(handle).toBeTruthy();
@@ -121,6 +128,10 @@ describe("OAuth and transports", () => {
     const initialized = await json("/mcp", { jsonrpc: "2.0", method: "initialize", id: 1,
       params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } } }, tokens.access_token);
     expect(initialized.status, await initialized.clone().text()).toBe(200);
+    expect(await initialized.json()).toMatchObject({ result: { serverInfo: {
+      name: "actloom", title: "Actloom", description: expect.stringContaining("AI-connected productivity platform"),
+      icons: [{ src: origin + "/brand/actloom-icon.png", mimeType: "image/png", sizes: ["192x192"] }],
+    } } });
     const listed = await json("/mcp", { jsonrpc: "2.0", method: "tools/list", id: 2 }, tokens.access_token);
     expect(await listed.json()).toMatchObject({ result: { tools: expect.arrayContaining([expect.objectContaining({ name: "create_task" })]) } });
     const called = await json("/mcp", { jsonrpc: "2.0", method: "tools/call", id: 3,
@@ -334,6 +345,7 @@ describe("Scheduling", () => {
     await scheduled(bindings, at + 120000);
     expect((await op(s, "list_reminders", { view: "deliveries" })).items[0]).toMatchObject({ status: "unconfigured" });
     const link = await op(s, "manage_telegram", { action: "link" });
+    expect(link.instruction).toContain("Actloom");
     const code = new URL(link.link).searchParams.get("start");
     const webhook = (secret: string) => request("/telegram/webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret,
       "Content-Type": "application/json" },
@@ -343,13 +355,16 @@ describe("Scheduling", () => {
     s.account = (await first(s.env, "SELECT * FROM accounts WHERE id=?", s.account.id))!;
     expect(s.account.telegram_chat).toBe("321987");
     await op(s, "create_reminder", { at: new Date(at + 180000).toISOString(), message: "Delivery" });
-    const send = vi.fn().mockResolvedValueOnce(Response.json({ ok: false, parameters: { retry_after: 10 } }, { status: 429 }))
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ ok: false, parameters: { retry_after: 10 } }, { status: 429 }))
       .mockResolvedValueOnce(Response.json({ ok: true }));
     vi.stubGlobal("fetch", send);
     await scheduled(bindings, at + 240000);
     await scheduled(bindings, at + 520000);
     await scheduled(bindings, at + 520000);
     expect(send).toHaveBeenCalledTimes(2);
+    for (const [, init] of send.mock.calls) {
+      expect(JSON.parse(String(init?.body))).toMatchObject({ chat_id: "321987", text: "Actloom\n\nDelivery" });
+    }
     expect((await op(s, "list_reminders", { view: "deliveries" })).items[0]).toMatchObject({ status: "sent", attempts: 2 });
   });
 });

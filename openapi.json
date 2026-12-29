@@ -1,13 +1,15 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Personal Task Manager",
+    "title": "Actloom API",
     "version": "1.0.0",
-    "description": "Authenticated task resources and typed actions. Obtain OAuth credentials for the /mcp resource or create a personal access token."
+    "summary": "Turn conversations into action.",
+    "description": "Actloom is an AI-connected productivity platform that turns conversations with AI assistants into persistent tasks, structured plans, and automated reminders. Use the REST API to work with the same records as the MCP connector. Authenticate with OAuth credentials for the /mcp resource or a personal access token."
   },
   "servers": [
     {
-      "url": "https://personal-task-mcp.example.workers.dev"
+      "url": "https://actloom.example.workers.dev",
+      "description": "Actloom Worker"
     }
   ],
   "security": [

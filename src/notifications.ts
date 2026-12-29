@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { productName } from "./brand";
 import { all, audit, body, first, guard, invalid, missing, paging, preferences, run, stmt, uid, type Account, type Env, type Session } from "./db";
 import { addDays, iso, localDate, reminderInput, startOfWeek, timestamp, weekdayOf, zonedTime, type Preferences } from "./schema";
 import { task } from "./tasks";
@@ -93,7 +94,7 @@ export async function beginTelegram(s: Session) {
   const code = crypto.randomUUID().replaceAll("-", "");
   await run(s.env, "UPDATE accounts SET link_code=?,link_expires=? WHERE id=?", code, s.now + 10 * minute, uid(s));
   return { link: "https://t.me/" + s.env.TELEGRAM_BOT_USERNAME + "?start=" + code, expiresInMinutes: 10,
-    instruction: "Open the link privately and press Start in Telegram." };
+    instruction: `Open the link privately and press Start in Telegram to link ${productName}.` };
 }
 export async function unlinkTelegram(s: Session) {
   await s.env.DB.batch([
@@ -219,10 +220,11 @@ export async function sendDeliveries(env: Env, now: number) {
     let next: number | null = null;
     const sent = row.attempts + 1;
     try {
+      const text = `${productName}\n\n${row.message}`.slice(0, 4000);
       const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(7000),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chat, text: row.message.slice(0, 4000) }),
+        body: JSON.stringify({ chat_id: chat, text }),
       });
       const telegram = await response.json() as { ok?: boolean; parameters?: { retry_after?: number } };
       if (response.ok && telegram.ok === true) { status = "sent"; reason = null; }

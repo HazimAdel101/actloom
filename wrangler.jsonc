@@ -1,6 +1,9 @@
 {
-  "name": "personal-task-mcp",
+  "name": "actloom",
   "main": "src/index.ts",
+  "assets": {
+    "directory": "./public"
+  },
   "compatibility_date": "2026-12-01",
   "compatibility_flags": [
     "nodejs_compat", "global_fetch_strictly_public"

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { accessSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, existsSync, mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { emitKeypressEvents } from "node:readline";
@@ -11,6 +11,7 @@ import { verifyRemote } from "./verify-remote.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const wranglerCli = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
 const generated = join(root, "wrangler.deploy.json");
+const legacyDefaultWorker = "personal-task-mcp";
 const tty = process.stdin.isTTY && process.stdout.isTTY;
 const vars = process.env;
 const insecureAccount = "Open Workers & Pages in Cloudflare and check that the selected account uses Workers Free.";
@@ -78,11 +79,24 @@ async function run() {
     wrangler(["whoami"]);
   }
   console.log(insecureAccount + " Setup does not change your Cloudflare plan.");
-  const name = vars.TASK_WORKER_NAME || "personal-task-mcp";
   const slug = await input("CLOUDFLARE_SUBDOMAIN", "Your existing workers.dev subdomain prefix (Workers & Pages dashboard):");
   const validSlug = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-  if (!validSlug.test(name) || !validSlug.test(slug)) throw new Error("Use valid lowercase Worker and workers.dev names.");
+  if (!validSlug.test(slug) || (vars.TASK_WORKER_NAME && !validSlug.test(vars.TASK_WORKER_NAME))) {
+    throw new Error("Use valid lowercase Worker and workers.dev names.");
+  }
+  const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
+  const previous = existsSync(generated) ? JSON.parse(readFileSync(generated, "utf8")) : null;
+  let databases = machineList(["d1", "list", "--json"]);
+  let namespaces = machineList(["kv", "namespace", "list"]);
+  const savedDatabase = databases.find(db => db.uuid === previous?.d1_databases?.find(binding => binding.binding === "DB")?.database_id);
+  const savedNamespace = namespaces.find(namespace => namespace.id === previous?.kv_namespaces?.find(binding => binding.binding === "OAUTH_KV")?.id);
+  const savedWorker = previous?.name && validSlug.test(previous.name) && (savedDatabase || savedNamespace) &&
+    previous.vars?.PUBLIC_ORIGIN === "https://" + previous.name + "." + slug + ".workers.dev" ? previous.name : undefined;
+  // The original default OAuth namespace also identifies upgrades from a fresh checkout or CI run.
+  const hasLegacyDeployment = namespaces.some(namespace => namespace.title === legacyDefaultWorker + "-oauth");
+  const name = vars.TASK_WORKER_NAME || savedWorker || (hasLegacyDeployment ? legacyDefaultWorker : config.name);
   const origin = "https://" + name + "." + slug + ".workers.dev";
+  console.log("Actloom Worker: " + origin);
   console.log("Google Web application authorized redirect URI: " + origin + "/auth/google/callback");
   const allowed = vars.ALLOW_SIGNUPS === "true";
   const owner = allowed ? vars.OWNER_EMAIL || "" : await input("OWNER_EMAIL", "Authorized Google email:");
@@ -96,22 +110,19 @@ async function run() {
   if (optional.some(name => vars[name]) && !optional.every(name => vars[name])) {
     throw new Error("Supply all three Telegram settings or omit them.");
   }
-  const dbName = vars.TASK_DATABASE_NAME || name + "-data";
-  const kvName = name + "-oauth";
-  let databases = machineList(["d1", "list", "--json"]);
+  const dbName = vars.TASK_DATABASE_NAME || (name === savedWorker ? savedDatabase?.name : undefined) || name + "-data";
+  const kvName = (name === savedWorker ? savedNamespace?.title : undefined) || name + "-oauth";
   if (!databases.some(db => db.name === dbName)) {
     wrangler(["d1", "create", dbName, "--no-update-config"]);
     databases = machineList(["d1", "list", "--json"]);
   }
   const databaseId = databases.find(db => db.name === dbName)?.uuid;
-  let namespaces = machineList(["kv", "namespace", "list"]);
   if (!namespaces.some(namespace => namespace.title === kvName)) {
     wrangler(["kv", "namespace", "create", kvName, "--no-update-config"]);
     namespaces = machineList(["kv", "namespace", "list"]);
   }
   const namespaceId = namespaces.find(namespace => namespace.title === kvName)?.id;
   if (!databaseId || !namespaceId) throw new Error("Could not locate the D1 database and OAuth namespace.");
-  const config = JSON.parse(readFileSync(join(root, "wrangler.jsonc"), "utf8"));
   config.name = name;
   if (vars.CLOUDFLARE_ACCOUNT_ID) config.account_id = vars.CLOUDFLARE_ACCOUNT_ID;
   config.vars = { PUBLIC_ORIGIN: origin, GOOGLE_CLIENT_ID: clientId, ALLOW_SIGNUPS: String(allowed),
@@ -120,7 +131,7 @@ async function run() {
   config.kv_namespaces[0].id = namespaceId;
   writeFileSync(generated, JSON.stringify(config, null, 2) + "\n", { mode: 0o600 });
   wrangler(["d1", "migrations", "apply", dbName, "--remote", "--config", generated]);
-  const directory = mkdtempSync(join(tmpdir(), "task-mcp-deploy-"));
+  const directory = mkdtempSync(join(tmpdir(), "actloom-deploy-"));
   const secretPath = join(directory, "bindings.json");
   try {
     writeFileSync(secretPath, JSON.stringify({
@@ -130,7 +141,7 @@ async function run() {
     wrangler(["deploy", "--config", generated, "--secrets-file", secretPath, "--no-autoconfig"]);
   } finally {
     rmSync(secretPath, { force: true });
-    rmSync(directory);
+    rmdirSync(directory);
   }
   for (let attempt = 0; ; attempt++) {
     try { await verifyRemote(origin, vars.TASK_API_TOKEN); break; }
@@ -139,7 +150,7 @@ async function run() {
       await pause(1500 * (attempt + 1));
     }
   }
-  console.log("\nConnect your AI assistant to " + origin + "/mcp");
+  console.log("\nConnect Actloom to your AI assistant at " + origin + "/mcp");
   console.log("Select OAuth and automatic registration, then approve Google sign-in. See README.md for client permissions and Telegram setup.");
 }
 await run().catch(error => {

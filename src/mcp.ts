@@ -2,6 +2,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { iconPath, productDescription, productName, tagline } from "./brand";
 import { body, Problem, type Session } from "./db";
 import { operationByName, operations, problemBody } from "./operations";
 
@@ -18,8 +19,11 @@ const toolList = operations.map(operation => ({
   },
   securitySchemes: oauth, _meta: { securitySchemes: oauth },
 }));
-export async function handleMcp(request: Request, session: Session) {
-  const server = new Server({ name: "personal-task-manager", version: "1.0.0" }, { capabilities: { tools: {} }, instructions });
+export async function handleMcp(request: Request, session: Session, origin: string) {
+  const server = new Server({
+    name: "actloom", title: productName, version: "1.0.0", description: `${tagline} ${productDescription}`,
+    icons: [{ src: origin + iconPath, mimeType: "image/png", sizes: ["192x192"] }],
+  }, { capabilities: { tools: {} }, instructions });
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: toolList }));
   server.setRequestHandler(CallToolRequestSchema, async call => {
     let result: Record<string, unknown>;

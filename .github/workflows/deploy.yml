@@ -1,9 +1,10 @@
-name: Deploy to Workers Free
+name: Deploy Actloom to Workers Free
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
+  # Keep the existing lock across workflow versions targeting the same deployment.
   group: task-manager-deploy
   cancel-in-progress: false
 jobs:
