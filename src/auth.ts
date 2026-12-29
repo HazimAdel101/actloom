@@ -4,7 +4,7 @@ import {
 } from "@cloudflare/workers-oauth-provider";
 import * as oauth from "oauth4webapi";
 import { Hono } from "hono";
-import { iconPath, logoPath, productName, tagline } from "./brand";
+import { darkLogoPath, iconPath, productName, tagline } from "./brand";
 import { first, invalid, Problem, run, type Account, type Env } from "./db";
 
 export type AuthProps = { userId: string; epoch: string; };
@@ -75,14 +75,16 @@ function html(title: string, content: string, headers = new Headers(), status = 
   <link rel="stylesheet" href="/brand/auth.css">
 </head>
 <body>
-  <header class="brand">
-    <img src="${logoPath}" alt="${productName}">
-    <p>${tagline}</p>
-  </header>
-  <main>
-    <h1>${safeHtml(title)}</h1>
-    ${content}
-  </main>
+  <div class="auth-shell">
+    <header class="brand">
+      <img src="${darkLogoPath}" alt="${productName}" width="880" height="207">
+      <p>${tagline}</p>
+    </header>
+    <main class="auth-content">
+      <h1>${safeHtml(title)}</h1>
+      ${content}
+    </main>
+  </div>
 </body>
 </html>`, { headers, status });
 }
@@ -113,10 +115,13 @@ auth.onError((error, c) => {
   if (error instanceof Problem) return html("Sign-in unavailable", "<p>" + safeHtml(error.message) + "</p>", undefined, error.status);
   const stage = c.get("googleCallbackStage");
   if (!stage) console.error("Sign-in failed");
-  const diagnostic = stage ? "<p>Diagnostic stage: <code>" + stage + "</code></p>" : "";
   const tokenDiagnostic = c.get("failedGoogleTokenResponse")
-    ? "<p>Token exchange category: <code>" + googleTokenFailure(error) + "</code></p>" : "";
-  return html("Sign-in unavailable", "<p>Check the Google OAuth configuration and try again.</p>" + diagnostic + tokenDiagnostic, undefined, 502);
+    ? `<div><dt>Token exchange category</dt><dd><code>${googleTokenFailure(error)}</code></dd></div>` : "";
+  const diagnostics = stage ? `<dl class="connection-details">
+    <div><dt>Diagnostic stage</dt><dd><code>${stage}</code></dd></div>
+    ${tokenDiagnostic}
+  </dl>` : "";
+  return html("Sign-in unavailable", "<p>Start a new connection from your assistant. If sign-in keeps failing, contact the deployment owner.</p>" + diagnostics, undefined, 502);
 });
 auth.get("/authorize", async c => {
   googleClient(c.env);
@@ -132,12 +137,12 @@ auth.get("/authorize", async c => {
   const formDestinations = [new URL(google.authorization_endpoint!).origin, clientOrigin];
   const consent = await c.env.OAUTH_PROVIDER.beginConsent(parsed);
   return html(`Connect ${productName}`, `<p>Allow <strong>${safeHtml(description.clientName)}</strong> to read and manage your tasks?</p>
-    <dl>
+    <dl class="connection-details">
       <div><dt>Returns to</dt><dd>${safeHtml(description.redirectHost)}</dd></div>
       ${description.clientDomain ? `<div><dt>Client domain</dt><dd>${safeHtml(description.clientDomain)}</dd></div>` : ""}
     </dl>
     ${description.redirectIsLoopback ? '<p class="notice">Continue only if you started the local client yourself.</p>' : ""}
-    <form method="post" action="/authorize">
+    <form method="post" action="/authorize" class="consent-actions">
       <input type="hidden" name="handle" value="${safeHtml(consent.handle)}">
       <button name="decision" value="allow">Sign in with Google</button>
       <button name="decision" value="deny">Deny</button>

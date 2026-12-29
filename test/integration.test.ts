@@ -73,7 +73,7 @@ describe("OAuth and transports", () => {
     const consentHtml = await consent.text();
     expect(consentHtml).toContain("<h1>Connect Actloom</h1>");
     expect(consentHtml).toContain('href="/brand/auth.css"');
-    expect(consentHtml).toContain('src="/brand/actloom-logo.png"');
+    expect(consentHtml).toContain('src="/brand/actloom-logo-dark.png"');
     expect(consentHtml).toContain('method="post" action="/authorize"');
     const handle = /name="handle" value="([^"]+)"/.exec(consentHtml)?.[1];
     expect(handle).toBeTruthy();

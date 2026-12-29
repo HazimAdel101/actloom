@@ -1,7 +1,7 @@
 # Set up Actloom
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/actloom-logo-dark.png">
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/actloom-logo-dark.png">
   <img src="public/brand/actloom-logo.png" alt="Actloom" width="180">
 </picture>
 
